@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Editor + Notes</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --panel:#ffffff;
+      --text:#0f172a;
+      --muted:#64748b;
+      --border:rgba(15,23,42,.12);
+      --shadow: 0 10px 30px rgba(2,6,23,.10);
+      --accent:#2563eb;
+      --accent2:#1e40af;
+    }
+    [data-theme="dark"]{
+      /* Scrollbars: low-contrast track, visible thumb */
+      scrollbar-color: rgba(230,231,234,.35) transparent;
+      scrollbar-width: thin;
+
+      /* Neutral gray dark mode (editorial, low-chroma) */
+      --bg:#0f1115;
+      --panel:#161a20;
+      --text:#e6e7ea;
+      --muted:#9aa0aa;
+      --border:rgba(230,231,234,.12);
+      --shadow: 0 12px 35px rgba(0,0,0,.45);
+      /* Keep blue as a restrained accent only */
+      --accent:#4f7cff;
+      --accent2:#3b5fcc;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      font-weight: 400;
+      letter-spacing: 0;
+      background: var(--bg);
+      background: var(--bg);
+      color: var(--text);
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+    }
+
+    header{
+      position:sticky;
+      top:0;
+      z-index:10;
+      background: rgba(0,0,0,0);
+      backdrop-filter: blur(10px);
+      border-bottom:1px solid var(--border);
+    }
+
+    .topbar{
+      display:flex;
+      gap:18px;
+      align-items:center;
+      padding:12px 14px;
+      max-width: 1400px;
+      margin: 0 auto;
+      flex-wrap:wrap;
+    }
+
+    .brand{ font-weight:800; letter-spacing:.2px; white-space:nowrap; }
+    .group{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+    .pillset{
+      display:flex;
+      gap:6px;
+      padding:6px;
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius:999px;
+      box-shadow: var(--shadow);
+      flex-wrap:wrap;
+    }
+
+    .btn{
+      transition: background .15s ease, color .15s ease, opacity .15s ease;
+      border:1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      padding:8px 10px;
+      border-radius:999px;
+      cursor:pointer;
+      font-size:13px;
+      line-height:1;
+      user-select:none;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+    }
+    .btn:hover{ background: rgba(2,6,23,.06); }
+    [data-theme="dark"] .btn:hover{ background: rgba(229,231,235,.08); }
+    .btn:active{ transform: translateY(1px); }
+
+    .btn.primary{ background: var(--accent); color:white; }
+    .btn.primary:hover{ background: var(--accent2); }
+    .btn.tiny{ padding:7px 9px; font-size:12px; }
+
+    .btn.selected{
+      background: rgba(37,99,235,.12);
+      border-color: rgba(37,99,235,.22);
+    }
+    [data-theme="dark"] .btn.selected{
+      background: rgba(96,165,250,.14);
+      border-color: rgba(96,165,250,.22);
+    }
+
+    .sep{ width:1px; height:26px; background: var(--border); margin:0 6px; }
+
+    main{
+      flex:1;
+      display:grid;
+      --c1: 1.3fr;
+      --c2: 0.85fr;
+      --c3: 0.65fr;
+      grid-template-columns: var(--c1) 10px var(--c2) 10px var(--c3);
+      gap:0;
+      padding:12px;
+      max-width: 1400px;
+      margin:0 auto;
+      width:100%;
+      min-height: 0;
+    }
+
+    .gutter{
+      cursor: col-resize;
+      user-select:none;
+      background: transparent;
+      position: relative;
+    }
+    .gutter::before{
+      content:"";
+      position:absolute;
+      left:50%;
+      top:10px;
+      bottom:10px;
+      width:2px;
+      transform: translateX(-50%);
+      background: var(--border);
+      border-radius: 999px;
+      opacity:.75;
+    }
+    .gutter:hover::before{ opacity:1; }
+
+    .panel{
+      transition: opacity .18s ease, box-shadow .18s ease;
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius:16px;
+      box-shadow: 0 6px 18px rgba(2,6,23,.08);
+      min-height: 0;
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+    }
+    section[aria-label="Focus view"]{ box-shadow: 0 10px 30px rgba(2,6,23,.14); }
+
+    .panel h2{
+      margin:0;
+      font-size:13px;
+      letter-spacing:.2px;
+      color: var(--muted);
+      padding:12px 12px 10px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+
+    .help{ font-size:12px; color: var(--muted); }
+
+    textarea{
+      width:100%;
+      height:100%;
+      border:0;
+      outline:none;
+      padding:12px;
+      font: inherit;
+      font-weight: 400;
+      background: transparent;
+      color: var(--text);
+      line-height:1.55;
+      letter-spacing: 0;
+      white-space: pre-wrap;
+      font-size: var(--fsize, 14px);
+      overflow-y: scroll; /* stable width for wrapping */
+      overflow-x: hidden;
+    }
+
+    .editor-wrap{ flex:1; min-height:0; }
+
+    .focus{
+      flex:1;
+      min-height: 220px;
+      padding:12px;
+      font: inherit;
+      font-weight: 400;
+      letter-spacing: 0;
+      overflow-y: scroll; /* stable width for wrapping */
+      overflow-x: hidden;
+      line-height:1.55;
+      white-space: pre-wrap;
+      font-size: var(--fsize, 14px);
+      resize: vertical;
+    }
+
+    .segment{
+      display:inline;
+      border-radius:8px;
+      padding:0;
+      outline:none;
+      cursor:pointer;
+    }
+    .segment:hover{ background: rgba(37,99,235,.10); }
+
+    .segment.dim{ opacity: .25; }
+
+    /* Word-mode punctuation / whitespace nodes we render separately (dim when focusing a word) */
+    .punct{ white-space: pre-wrap; }
+    .punct.dim{ opacity: .25; }
+
+    /* Keep the focused segment visually identical in metrics (no bold). */
+    .segment.active{
+      background: transparent;
+      box-shadow: none;
+      cursor:text;
+      font-weight: inherit;
+    }
+
+    [data-theme="dark"] .segment:hover{ background: rgba(96,165,250,.12); }
+
+    .segment.noted.underline-on{ text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+    .sidebar{
+      padding:12px;
+      resize: vertical;
+      overflow:auto;
+      min-height: 220px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      min-height:0;
+    }
+
+    .fieldlabel{ font-size:12px; color: var(--muted); margin-top:4px; }
+
+    .box{
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:10px;
+      background: rgba(2,6,23,.03);
+    }
+    [data-theme="dark"] .box{ background: rgba(229,231,235,.04); }
+
+    .notearea{
+      width:100%;
+      min-height: 160px;
+      resize: none;
+      overflow:auto;
+      border:1px solid var(--border);
+      border-radius:12px;
+      background: transparent;
+      color: var(--text);
+      padding:10px;
+      outline:none;
+      font: inherit;
+      line-height:1.45;
+      font-size: 14px;
+    }
+
+    .hint{ font-size:12px; color: var(--muted); line-height:1.35; }
+
+    footer{
+      border-top:1px solid var(--border);
+      background: rgba(0,0,0,0);
+      backdrop-filter: blur(10px);
+    }
+
+    .bottombar{
+      max-width: 1400px;
+      margin:0 auto;
+      padding:10px 14px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+
+    .counts{ font-size:13px; color: var(--muted); }
+
+    .toast{
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,.85);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--text);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    [data-theme="dark"] .toast{ background: rgba(15,27,51,.88); }
+    .toast.show{ opacity: 1; }
+
+    /* WebKit scrollbar styling */
+    *::-webkit-scrollbar{
+      width:10px;
+      height:10px;
+    }
+    *::-webkit-scrollbar-track{
+      background: transparent;
+    }
+    *::-webkit-scrollbar-thumb{
+      background-color: rgba(120,120,130,.35);
+      border-radius: 999px;
+      border: 3px solid transparent;
+      background-clip: content-box;
+    }
+    [data-theme="dark"] *::-webkit-scrollbar-thumb{
+      background-color: rgba(200,200,210,.35);
+    }
+
+    @media (max-width: 1100px){
+      main{ grid-template-columns: 1fr; }
+      .gutter{ display:none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topbar" style="gap:22px;">
+      <div class="brand">Focus Editor</div>
+
+      <div class="pillset" role="group" aria-label="Segmentation mode">
+        <button class="btn tiny mode selected" data-mode="paragraph">Paragraph</button>
+        <button class="btn tiny mode" data-mode="sentence">Sentence</button>
+        <button class="btn tiny mode" data-mode="word">Word</button>
+      </div>
+
+      <div class="sep" aria-hidden="true"></div>
+
+      <div class="group" aria-label="View controls">
+        <button id="smaller" class="btn tiny" title="Smaller text">A−</button>
+        <button id="larger" class="btn tiny" title="Larger text">A+</button>
+        <button id="toggleTheme" class="btn tiny" title="Toggle light/dark">🌙 / ☀️</button>
+        <button id="toggleUnderline" class="btn tiny" title="Underline items that have notes">Underline noted</button>
+        <button id="toggleInlineNotes" class="btn tiny" title="Show/Hide notes inline">Show inline notes</button>
+        </div>
+
+      <div class="sep" aria-hidden="true"></div>
+
+      <div class="group" aria-label="Actions">
+        <button id="clearFocus" class="btn tiny" style="opacity:.75;" title="Clear focus selection (Esc)">Clear focus</button>
+        <button id="resetLayout" class="btn tiny" style="opacity:.75;" title="Reset pane sizes">Reset layout</button>
+      </div>
+
+      <div style="flex:1"></div>
+      <div class="help" style="opacity:.65;">Paste/edit on the left. Click a unit to focus.</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" aria-label="Draft text">
+      <h2>
+        <span>Draft (canonical text)</span>
+        <span class="help">This text persists exactly between modes.</span>
+      </h2>
+      <div class="editor-wrap">
+        <textarea id="draft" spellcheck="true" placeholder="Paste your draft here…"></textarea>
+      </div>
+    </section>
+
+    <div class="gutter" data-gutter="left" title="Drag to resize panes"></div>
+
+    <section class="panel" aria-label="Focus view">
+      <h2>
+        <span>Focus view</span>
+        <span class="help" id="selectionIndicator">Click a unit to focus</span>
+      </h2>
+      <div id="focus" class="focus" tabindex="0" aria-label="Segmented focus editor"></div>
+    </section>
+
+    <div class="gutter" data-gutter="right" title="Drag to resize panes"></div>
+
+    <aside class="panel" aria-label="Notes">
+      <h2>
+        <span>Notes</span>
+        <span class="help" id="noteStatus">—</span>
+      </h2>
+      <div class="sidebar">
+        <div class="box">
+          <div class="fieldlabel">Attach note to</div>
+          <div id="attachTo" style="font-weight:700; margin-top:4px;">(nothing selected)</div>
+          <div class="hint" style="margin-top:6px;">
+            Notes are stored per mode (paragraph/sentence/word) and item number. Switch modes and your draft stays identical.
+          </div>
+        </div>
+
+        <div class="fieldlabel">Note</div>
+        <textarea id="note" class="notearea" placeholder="Write an editor note…" disabled></textarea>
+
+        <div class="group" style="justify-content:flex-end;">
+          <button id="removeNote" class="btn" disabled>Remove note</button>
+        </div>
+
+        <div class="hint">Copying “text + notes” inserts bracketed notes after noted items.</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="bottombar">
+      <div class="counts" id="counts">Words: 0 • Characters: 0</div>
+      <div class="group">
+        <button id="copyText" class="btn primary" title="Copy clean text only">Copy text</button>
+        <button id="copyWithNotes" class="btn" title="Includes bracketed editorial notes">Copy text + notes</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // ----------------------------
+    // State + elements
+    // ----------------------------
+    const state = {
+      mode: 'paragraph',
+      selectedIndex: null,
+      fontSize: 14,
+      underlineNoted: false,
+      inlineNotes: false,
+      // notes[mode][index] = string
+      notes: Object.create(null)
+    };
+
+    const els = {
+      draft: document.getElementById('draft'),
+      focus: document.getElementById('focus'),
+      modes: Array.from(document.querySelectorAll('.mode')),
+      indicator: document.getElementById('selectionIndicator'),
+      attachTo: document.getElementById('attachTo'),
+      note: document.getElementById('note'),
+      removeNote: document.getElementById('removeNote'),
+      toggleInlineNotes: document.getElementById('toggleInlineNotes'),
+      noteStatus: document.getElementById('noteStatus'),
+      counts: document.getElementById('counts'),
+      smaller: document.getElementById('smaller'),
+      larger: document.getElementById('larger'),
+      toggleTheme: document.getElementById('toggleTheme'),
+      toggleUnderline: document.getElementById('toggleUnderline'),
+      clearFocus: document.getElementById('clearFocus'),
+      copyText: document.getElementById('copyText'),
+      copyWithNotes: document.getElementById('copyWithNotes'),
+      toast: document.getElementById('toast'),
+      resetLayout: document.getElementById('resetLayout')
+    };
+
+    // ----------------------------
+    // Utilities
+    // ----------------------------
+    function showToast(msg){
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      window.clearTimeout(showToast._t);
+      showToast._t = window.setTimeout(() => els.toast.classList.remove('show'), 1200);
+    }
+
+    function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+    function isWordChar(ch){
+      const c = ch.charCodeAt(0);
+      return (
+        (c >= 48 && c <= 57) ||
+        (c >= 65 && c <= 90) ||
+        (c >= 97 && c <= 122) ||
+        ch === '_' || ch === '’' || ch === "'" || ch === '-'
+      );
+    }
+
+    function isLetterOrDigit(ch){
+      const c = ch.charCodeAt(0);
+      return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+    }
+
+    function countWords(text){
+      let inWord = false;
+      let count = 0;
+      for(let i=0;i<text.length;i++){
+        const ch = text[i];
+        if(isLetterOrDigit(ch)){
+          if(!inWord){ count++; inWord = true; }
+        } else {
+          inWord = false;
+        }
+      }
+      return count;
+    }
+
+    function updateCounts(){
+      const t = els.draft.value;
+      els.counts.textContent = 'Words: ' + countWords(t) + ' • Characters: ' + t.length;
+    }
+
+    function ensureNotesBucket(mode){
+      if(!state.notes[mode]) state.notes[mode] = Object.create(null);
+      return state.notes[mode];
+    }
+
+    function modeLabel(mode){
+      return mode.charAt(0).toUpperCase() + mode.slice(1);
+    }
+
+    function modePrefix(mode){
+      if(mode === 'paragraph') return 'P';
+      if(mode === 'sentence') return 'S';
+      if(mode === 'word') return 'W';
+      return 'N';
+    }
+
+    // ----------------------------
+    // Segmentation (paragraph / sentence / word)
+    // Returns [{text, delim}] so we can reconstruct exact text.
+    // ----------------------------
+    function segmentText(mode, text){
+      const out = [];
+      if(text.length === 0) return out;
+
+      if(mode === 'paragraph'){
+        let start = 0;
+        let i = 0;
+        while(i < text.length){
+          // 2+ consecutive newlines define paragraph breaks
+          if(text[i] === '\n' && i+1 < text.length && text[i+1] === '\n'){
+            let j = i;
+            while(j < text.length && text[j] === '\n') j++;
+            out.push({ text: text.slice(start, i), delim: text.slice(i, j) });
+            start = j;
+            i = j;
+            continue;
+          }
+          i++;
+        }
+        out.push({ text: text.slice(start), delim: '' });
+        return out;
+      }
+
+      if(mode === 'word'){
+        let i = 0;
+        while(i < text.length){
+          if(isLetterOrDigit(text[i])){
+            const start = i;
+            i++;
+            while(i < text.length && isWordChar(text[i])) i++;
+            const word = text.slice(start, i);
+            const delimStart = i;
+            while(i < text.length && !isLetterOrDigit(text[i])) i++;
+            const delim = text.slice(delimStart, i);
+            out.push({ text: word, delim });
+          } else {
+            // delimiter-only segment (rare)
+            out.push({ text: text[i], delim: '' });
+            i++;
+          }
+        }
+        return out;
+      }
+
+      // Sentence mode with lightweight abbreviation handling
+      const ABBR = new Set([
+        'mr','mrs','ms','dr','prof','sr','jr','st','vs','etc','e.g','i.e','u.s','u.k'
+      ]);
+      function looksLikeInitialism(ending){
+        // matches patterns like U.S. or A.B.
+        return /(?:[A-Za-z]\\.){2,}$/.test(ending);
+      }
+      function isAbbrevBoundary(txt, dotIndex){
+        // Examine up to ~10 chars before the dot
+        const left = txt.slice(Math.max(0, dotIndex - 10), dotIndex + 1);
+        const leftTrim = left.trimEnd();
+        if(looksLikeInitialism(leftTrim)) return true;
+
+        // Capture token like "Dr." or "e.g."
+        const m = leftTrim.match(/([A-Za-z]+(?:\\.[A-Za-z]+)*)\\.$/);
+        if(!m) return false;
+        const token = m[1].toLowerCase();
+        return ABBR.has(token);
+      }
+
+      if(mode === 'sentence'){
+        let start = 0;
+        let i = 0;
+        const ends = new Set(['.', '!', '?']);
+        while(i < text.length){
+          const ch = text[i];
+          if(ends.has(ch)){
+            if(ch === '.' && isAbbrevBoundary(text, i)){
+              i++;
+              continue;
+            }
+            let j = i + 1;
+            // consume repeated punctuation and closing quotes
+            while(j < text.length && (ends.has(text[j]) || text[j] === '"' || text[j] === "'" || text[j] === '”')) j++;
+            // capture trailing whitespace/newlines as delimiter
+            let k = j;
+            while(k < text.length && (text[k] === ' ' || text[k] === '\t' || text[k] === '\n')) k++;
+            out.push({ text: text.slice(start, j), delim: text.slice(j, k) });
+            start = k;
+            i = k;
+            continue;
+          }
+          i++;
+        }
+        if(start < text.length) out.push({ text: text.slice(start), delim: '' });
+        if(out.length === 0) out.push({ text, delim: '' });
+        return out;
+      }
+
+      return [{ text, delim: '' }];
+    }
+
+    function reconstructFromSegments(segments, liveEdits){
+      let s = '';
+      for(let i=0;i<segments.length;i++){
+        const t = (liveEdits && liveEdits.has(i)) ? liveEdits.get(i) : segments[i].text;
+        s += t + segments[i].delim;
+      }
+      return s;
+    }
+
+    // ----------------------------
+    // Notes insertion
+    // IMPORTANT: This inserts ALL notes, across all modes.
+    // Order matters; we use paragraph -> sentence -> word.
+    // ----------------------------
+    function integrateNotesAll(text){
+      let out = text;
+      const order = ['paragraph','sentence','word'];
+      order.forEach(mode => {
+        const segs = segmentText(mode, out);
+        const notes = state.notes[mode];
+        if(!notes) return;
+        let rebuilt = '';
+        for(let i=0;i<segs.length;i++){
+          rebuilt += segs[i].text;
+          const n = notes[i];
+          if(typeof n === 'string' && n.trim().length){
+            rebuilt += ' [' + modePrefix(mode) + (i+1) + ': ' + n.trim() + ']';
+          }
+          rebuilt += segs[i].delim;
+        }
+        out = rebuilt;
+      });
+      return out;
+    }
+
+    // ----------------------------
+    // Focus view rendering
+    // ----------------------------
+    let currentSegments = [];
+
+    function renderFocus(){
+      const text = els.draft.value;
+      currentSegments = segmentText(state.mode, text);
+
+      if(state.selectedIndex != null && (state.selectedIndex < 0 || state.selectedIndex >= currentSegments.length)){
+        state.selectedIndex = null;
+      }
+
+      document.documentElement.style.setProperty('--fsize', state.fontSize + 'px');
+
+      els.focus.innerHTML = '';
+      let allNotesBlock = null;
+      if(state.inlineNotes){
+        allNotesBlock = document.createElement('div');
+        allNotesBlock.style.marginTop = '12px';
+        allNotesBlock.style.paddingTop = '12px';
+        allNotesBlock.style.borderTop = '1px dashed var(--border)';
+      }
+
+      const notes = ensureNotesBucket(state.mode);
+      const pref = modePrefix(state.mode);
+
+      for(let idx=0; idx<currentSegments.length; idx++){
+        const seg = currentSegments[idx];
+        const span = document.createElement('span');
+        span.className = 'segment';
+        span.dataset.index = String(idx);
+
+        const hasNote = typeof notes[idx] === 'string' && notes[idx].trim().length > 0;
+        if(hasNote && state.underlineNoted) span.classList.add('noted', 'underline-on');
+
+        if(state.selectedIndex != null){
+          if(idx !== state.selectedIndex) span.classList.add('dim');
+          else span.classList.add('active');
+        }
+
+        span.contentEditable = (state.selectedIndex === idx) ? 'true' : 'false';
+        span.spellcheck = true;
+        span.textContent = seg.text;
+
+        span.addEventListener('click', (e) => {
+          e.preventDefault();
+          selectIndex(idx);
+        });
+
+        span.addEventListener('input', () => {
+          // Preserve scroll + caret
+          const scrollTop = els.focus.scrollTop;
+          let caret = null;
+          const sel = window.getSelection();
+          if(sel && sel.rangeCount){
+            const r = sel.getRangeAt(0);
+            if(r && span.contains(r.startContainer)) caret = r.startOffset;
+          }
+
+          const edits = new Map([[idx, span.textContent]]);
+          els.draft.value = reconstructFromSegments(currentSegments, edits);
+          updateCounts();
+
+          const keep = state.selectedIndex;
+          renderFocus();
+          if(keep != null){
+            selectIndex(clamp(keep, 0, Math.max(0, currentSegments.length-1)), { focus: false });
+            els.focus.scrollTop = scrollTop;
+            if(caret != null){
+              const newSpan = els.focus.querySelector('.segment[data-index="' + keep + '"]');
+              if(newSpan){
+                newSpan.focus();
+                const range = document.createRange();
+                const offset = clamp(caret, 0, (newSpan.textContent || '').length);
+                if(newSpan.firstChild){
+                  range.setStart(newSpan.firstChild, offset);
+                } else {
+                  range.setStart(newSpan, 0);
+                }
+                range.collapse(true);
+                const s2 = window.getSelection();
+                s2.removeAllRanges();
+                s2.addRange(range);
+              }
+            }
+          }
+        });
+
+        els.focus.appendChild(span);
+
+        // Optional inline note display for the CURRENT mode
+        if(hasNote && state.inlineNotes){
+          const badge = document.createElement('span');
+          badge.style.fontSize = '12px';
+          badge.style.color = 'var(--muted)';
+          badge.style.marginLeft = '6px';
+          badge.style.whiteSpace = 'pre-wrap';
+          badge.textContent = ' [' + pref + (idx+1) + ': ' + notes[idx].trim() + ']';
+          els.focus.appendChild(badge);
+        }
+
+        if(seg.delim){
+          // In word mode, punctuation/whitespace lives in delimiters.
+          // When focusing a single word, dim punctuation so it doesn't pull attention.
+          if(state.mode === 'word' && state.selectedIndex != null){
+            const d = document.createElement('span');
+            d.className = 'punct dim';
+            d.textContent = seg.delim;
+            els.focus.appendChild(d);
+          } else {
+            els.focus.appendChild(document.createTextNode(seg.delim));
+          }
+        }
+      }
+
+      // If inline notes are enabled, show all notes (all modes) at the end
+      if(state.inlineNotes && allNotesBlock){
+        const modes = ['paragraph','sentence','word'];
+        let hasAny = false;
+        modes.forEach(m => {
+          const bucket = state.notes[m];
+          if(!bucket) return;
+          const keys = Object.keys(bucket).filter(k => bucket[k] && bucket[k].trim());
+          if(keys.length === 0) return;
+          hasAny = true;
+
+          const title = document.createElement('div');
+          title.style.fontWeight = '700';
+          title.style.marginTop = '10px';
+          title.style.fontSize = '13px';
+          title.textContent = modeLabel(m) + ' notes';
+          allNotesBlock.appendChild(title);
+
+          keys.sort((a,b)=>Number(a)-Number(b)).forEach(k => {
+            const line = document.createElement('div');
+            line.style.fontSize = '12px';
+            line.style.color = 'var(--muted)';
+            line.style.marginTop = '4px';
+            line.textContent = '✎ [' + modePrefix(m) + (Number(k)+1) + ': ' + bucket[k].trim() + ']';
+            line.style.cursor = 'pointer';
+            line.addEventListener('click', () => {
+              setMode(m);
+              selectIndex(Number(k));
+            });
+            allNotesBlock.appendChild(line);
+          });
+        });
+
+        if(hasAny) els.focus.appendChild(allNotesBlock);
+      }
+
+      updateSelectionUI();
+    }
+
+    function updateSelectionUI(){
+      // When focus is active, make draft text as light as unfocused text in focus pane
+      const draftPanel = document.querySelector('section[aria-label="Draft text"]');
+      const draftTextarea = els.draft;
+      if(draftPanel && draftTextarea){
+        if(state.selectedIndex == null){
+          draftPanel.style.opacity = '1';
+          draftTextarea.style.opacity = '1';
+        } else {
+          // Match unfocused segment dim level (~0.25)
+          draftPanel.style.opacity = '1'; // keep frame readable
+          draftTextarea.style.opacity = '0.25';
+        }
+      }
+
+      const total = currentSegments.length;
+
+      if(state.selectedIndex == null){
+        els.indicator.textContent = 'Click a unit to focus';
+        els.attachTo.textContent = '(nothing selected)';
+        els.note.value = '';
+        els.note.disabled = true;
+        els.removeNote.disabled = true;
+        els.noteStatus.textContent = '—';
+        return;
+      }
+
+      const i = state.selectedIndex;
+      const label = modeLabel(state.mode) + ' ' + (i+1) + ' of ' + total;
+      els.indicator.textContent = label;
+      // Auto-focus notes when selecting a unit
+      setTimeout(() => {
+        if(!els.note.disabled){ els.note.focus(); }
+      }, 0);
+      els.attachTo.textContent = label;
+
+      const notes = ensureNotesBucket(state.mode);
+      const existing = (notes[i] || '').toString();
+      els.note.disabled = false;
+      els.note.value = existing;
+      els.removeNote.disabled = existing.trim().length === 0;
+      els.noteStatus.textContent = existing.trim().length ? 'Has note' : 'No note';
+    }
+
+    function selectIndex(idx, opts = { focus: true }){
+      state.selectedIndex = idx;
+      renderFocus();
+      const sel = els.focus.querySelector('.segment[data-index="' + idx + '"]');
+      if(sel && opts.focus){
+        sel.focus();
+        const range = document.createRange();
+        range.selectNodeContents(sel);
+        range.collapse(false);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+
+    function clearSelection(){
+      state.selectedIndex = null;
+      renderFocus();
+    }
+
+    // ----------------------------
+    // Notes: auto-save while typing
+    // ----------------------------
+    let noteSaveTimer = null;
+    els.note.addEventListener('input', () => {
+      if(state.selectedIndex == null) return;
+      window.clearTimeout(noteSaveTimer);
+      noteSaveTimer = window.setTimeout(() => {
+        const notes = ensureNotesBucket(state.mode);
+        const txt = els.note.value;
+        if(txt.trim().length){
+          notes[state.selectedIndex] = txt;
+          els.noteStatus.textContent = 'Has note';
+        } else {
+          delete notes[state.selectedIndex];
+          els.noteStatus.textContent = 'No note';
+        }
+        renderFocus();
+      }, 150);
+    });
+
+    els.removeNote.addEventListener('click', () => {
+      if(state.selectedIndex == null) return;
+      const notes = ensureNotesBucket(state.mode);
+      delete notes[state.selectedIndex];
+      els.note.value = '';
+      showToast('Note removed');
+      renderFocus();
+    });
+
+    // ----------------------------
+    // Mode switching
+    // ----------------------------
+    function setMode(mode){
+      if(mode === state.mode) return;
+      const btn = els.modes.find(b => b.dataset.mode === mode);
+      if(!btn) return;
+      els.modes.forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.mode = mode;
+      state.selectedIndex = null;
+      renderFocus();
+    }
+
+    els.modes.forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    // ----------------------------
+    // Theme + font size + toggles
+    // ----------------------------
+    function setTheme(theme){
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('fe_theme', theme);
+    }
+    const storedTheme = localStorage.getItem('fe_theme');
+    if(storedTheme) setTheme(storedTheme);
+
+    els.toggleTheme.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      setTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+
+    function setFontSize(sz){
+      state.fontSize = clamp(sz, 12, 22);
+      localStorage.setItem('fe_font', String(state.fontSize));
+      renderFocus();
+    }
+    const storedFont = Number(localStorage.getItem('fe_font'));
+    if(Number.isFinite(storedFont) && storedFont) state.fontSize = clamp(storedFont, 12, 22);
+
+    els.smaller.addEventListener('click', () => setFontSize(state.fontSize - 1));
+    els.larger.addEventListener('click', () => setFontSize(state.fontSize + 1));
+
+    els.toggleUnderline.addEventListener('click', () => {
+      state.underlineNoted = !state.underlineNoted;
+      els.toggleUnderline.classList.toggle('selected', state.underlineNoted);
+      renderFocus();
+    });
+
+    els.toggleInlineNotes.addEventListener('click', () => {
+      state.inlineNotes = !state.inlineNotes;
+      els.toggleInlineNotes.classList.toggle('selected', state.inlineNotes);
+      els.toggleInlineNotes.textContent = state.inlineNotes ? 'Hide inline notes' : 'Show inline notes';
+      renderFocus();
+    });
+
+    els.clearFocus.addEventListener('click', clearSelection);
+
+    // Reset pane sizes (also used on initial load)
+    function applyResetLayout({ silent = false } = {}){
+      const main = document.querySelector('main');
+      if(!main) return;
+
+      // Make Notes as narrow as possible (within constraints), and split remaining space equally.
+      // Goal: Draft + Focus line-wrap identically when inline notes are off.
+      const guttersTotal = 20; // 2 gutters * 10px
+      const rect = main.getBoundingClientRect();
+      const total = rect.width;
+
+      const notesEl = document.querySelector('aside[aria-label="Notes"]');
+      const computedMin = notesEl ? (parseFloat(getComputedStyle(notesEl).minWidth) || 0) : 0;
+      const hardMin = Math.max(240, computedMin);
+
+      const notesW = clamp(hardMin, hardMin, Math.max(hardMin, total - guttersTotal - 520));
+      const remaining = Math.max(520, total - guttersTotal - notesW);
+      const each = Math.floor(remaining / 2);
+
+      main.style.setProperty('--c1', each + 'px');
+      main.style.setProperty('--c2', each + 'px');
+      main.style.setProperty('--c3', notesW + 'px');
+
+      // Default should always be the reset layout; don't restore saved layout unless you explicitly want it later.
+      localStorage.removeItem('fe_cols');
+      if(!silent) showToast('Layout reset');
+    }
+
+    els.resetLayout.addEventListener('click', () => applyResetLayout({ silent: false }));
+
+    // ----------------------------
+    // Copy
+    // ----------------------------
+    async function copyToClipboard(text){
+      try{
+        await navigator.clipboard.writeText(text);
+        showToast('Copied');
+      } catch {
+        const t = document.createElement('textarea');
+        t.value = text;
+        document.body.appendChild(t);
+        t.select();
+        document.execCommand('copy');
+        document.body.removeChild(t);
+        showToast('Copied');
+      }
+    }
+
+    els.copyText.addEventListener('click', () => copyToClipboard(els.draft.value));
+    els.copyWithNotes.addEventListener('click', () => copyToClipboard(integrateNotesAll(els.draft.value)));
+
+    // ----------------------------
+    // Draft -> focus sync
+    // ----------------------------
+    els.draft.addEventListener('input', () => {
+      updateCounts();
+      state.selectedIndex = null;
+      renderFocus();
+    });
+
+    
+
+    // ----------------------------
+    // Initial seed
+    // ----------------------------
+    if(!els.draft.value.trim()){
+      els.draft.value = `Editing is rarely about fixing mistakes.\n\nMore often, it is about focus — deciding what deserves your attention right now, and what can fade into the background. This editor supports that kind of deliberate, staged reading.\n\nAt the paragraph level, you might think about structure and flow. Does each graf earn its place? Does it advance the argument, or repeat ground already covered?\n\nWhen you switch to sentences, the questions change. Are sentences doing too much work? Are they rhythmically flat, or cluttered with unnecessary clauses?\n\nWord-level review is the finest pass. Here, you listen for repetition, vagueness, or imprecision.\n\nUse the notes panel to leave yourself guidance as you work. Toggle “Show inline notes” to review everything you have flagged across passes, then copy the text — with or without notes — for the next stage of revision.`;
+    }
+
+    updateCounts();
+    renderFocus();
+
+    // Start in the reset layout condition by default.
+    // Defer one tick so layout metrics are stable.
+    setTimeout(() => applyResetLayout({ silent: true }), 0);
+
+    // ----------------------------
+    // Resizable columns (drag gutters)
+    // ----------------------------
+    (function initGutters(){
+      const main = document.querySelector('main');
+      if(!main) return;
+      const panels = Array.from(main.querySelectorAll('.panel'));
+      const gutters = Array.from(main.querySelectorAll('.gutter'));
+      if(panels.length < 3 || gutters.length < 2) return;
+
+      // Intentionally do NOT restore saved widths on load.
+      // You prefer the reset layout as the default starting state.
+      localStorage.removeItem('fe_cols');
+
+      function px(n){ return Math.max(240, Math.round(n)) + 'px'; }
+
+      function startDrag(gutterEl, eStart){
+        eStart.preventDefault();
+        const rect = main.getBoundingClientRect();
+        const startX = eStart.clientX;
+
+        const w1 = panels[0].getBoundingClientRect().width;
+        const w2 = panels[1].getBoundingClientRect().width;
+        const w3 = panels[2].getBoundingClientRect().width;
+
+        const which = gutterEl.dataset.gutter; // left/right
+
+        function move(e){
+          const dx = e.clientX - startX;
+          if(which === 'left'){
+            const nw1 = clamp(w1 + dx, 260, rect.width - 260 - w3 - 40);
+            const nw2 = clamp(w2 - dx, 260, rect.width - 260 - w3 - 40);
+            main.style.setProperty('--c1', px(nw1));
+            main.style.setProperty('--c2', px(nw2));
+            main.style.setProperty('--c3', px(w3));
+          } else {
+            const nw2 = clamp(w2 + dx, 260, rect.width - 260 - w1 - 40);
+            const nw3 = clamp(w3 - dx, 260, rect.width - 260 - w1 - 40);
+            main.style.setProperty('--c1', px(w1));
+            main.style.setProperty('--c2', px(nw2));
+            main.style.setProperty('--c3', px(nw3));
+          }
+        }
+
+        function up(){
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', up);
+          localStorage.setItem('fe_cols', JSON.stringify({
+            c1: getComputedStyle(main).getPropertyValue('--c1').trim(),
+            c2: getComputedStyle(main).getPropertyValue('--c2').trim(),
+            c3: getComputedStyle(main).getPropertyValue('--c3').trim()
+          }));
+        }
+
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', up);
+      }
+
+      gutters.forEach(g => g.addEventListener('mousedown', (e) => startDrag(g, e)));
+    })();
+
+    // ----------------------------
+    // Minimal in-browser tests (console)
+    // ----------------------------
+    (function runTests(){
+      try{
+        const p = segmentText('paragraph', 'A\n\nB');
+        console.assert(p.length === 2, 'paragraph segmentation should yield 2 segments');
+        console.assert(p[0].text === 'A', 'paragraph 1 text');
+        console.assert(p[0].delim === '\n\n', 'paragraph delimiter');
+
+        const s = segmentText('sentence', 'Hi. Bye!');
+        console.assert(s.length >= 2, 'sentence segmentation should yield >=2 segments');
+
+        // Abbreviation handling: should NOT split after Dr.
+        const s2 = segmentText('sentence', 'Dr. Smith went home. Then he slept.');
+        console.assert(s2.length === 2, 'should treat "Dr." as abbreviation');
+
+        // Initialism handling: should NOT split after U.S.
+        const s3 = segmentText('sentence', 'The U.S. is large. It spans time zones.');
+        console.assert(s3.length === 2, 'should treat "U.S." as initialism');
+
+        const w = segmentText('word', 'Hi, there');
+        console.assert(w.length >= 2, 'word segmentation should yield >=2 segments');
+
+        // Ensure reconstruct preserves exact text for paragraph
+        const recon = reconstructFromSegments(p);
+        console.assert(recon === 'A\n\nB', 'reconstruct should preserve original text');
+      } catch(e){
+        console.error('Self-tests failed:', e);
+      }
+    })();
+  </script>
+</body>
+</html>
