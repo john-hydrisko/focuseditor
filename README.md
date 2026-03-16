@@ -1,0 +1,2 @@
+# focuseditor
+A minimalist browser-basedlic writing editor designed for deliberate revision. Focus Editor lets you review text at the paragraph, sentence, or word level, dimming the rest so you can concentrate on one unit at a time. Add notes to any segment, toggle inline annotations, and export clean text or text with editorial comments.
